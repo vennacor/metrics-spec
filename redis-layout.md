@@ -8,13 +8,13 @@ bounds and sample values. Numbers are IEEE 754 doubles.
 that every library must reproduce.
 
 - The digits are chosen first. They are the fewest significant digits that read
-  back as the same double, where reading rounds to the nearest double and an exact
-  tie to the even one: `1.0e+23` is the double just below 10^23. If several choices have that many digits, take the one
-  closest to the double's exact value: `1.0000000000000002`, not
-  `1.0000000000000003`. If two are equally close, take the one whose last
-  significant digit is even: `1125899906842624.2`, not `1125899906842624.3`. Not
-  every language's default formatter does this; Rust's `{}` rounds the second
-  example up.
+  back as the same double, where reading rounds to the nearest double and an
+  exact tie to the even one: `1.0e+23` is the double just below 10^23. If
+  several choices have that many digits, take the one closest to the double's
+  exact value: `1.0000000000000002`, not `1.0000000000000003`. If two are
+  equally close, take the one whose last significant digit is even:
+  `1125899906842624.2`, not `1125899906842624.3`. Not every language's default
+  formatter does this; Rust's `{}` rounds the second example up.
 - The rules below then format those digits. A zero they add is not a significant
   digit: `99999999999999980` has 16 and `5.0e-324` has one.
 - Whole numbers have no `.0`: `1`, not `1.0`.
