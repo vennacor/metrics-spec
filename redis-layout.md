@@ -17,7 +17,7 @@ that every library must reproduce.
   formatter does this; Rust's `{}` rounds the second example up.
 - The rules below then format those digits. A zero they add is not a significant
   digit: `99999999999999980` has 16 and `5.0e-324` has one.
-- Whole numbers have no `.0`: `1`, not `1.0`.
+- Whole numbers written without an exponent have no `.0`: `1`, not `1.0`.
 - `-0.0` is `0`.
 - Values below 1e-4 in size, other than zero, and values from 1e17 up in size
   use an exponent: `1.0e-7`, `1.0e+17`. The mantissa always has a decimal point,
