@@ -1,0 +1,40 @@
+# metrics-spec
+
+The standard shared by Vennacor's metrics libraries. Each library is a normal
+Prometheus client for its language. Libraries that follow this standard can also
+share one Redis store, so a counter incremented in Django and again in a PHP
+worker is one counter.
+
+This repository holds the definition and its test fixtures. It has no library
+code.
+
+## Libraries
+
+| Library | Language | Status against this standard |
+| --- | --- | --- |
+| [php-metrics](https://github.com/vennacor/php-metrics) | PHP | In progress |
+| laravel-metrics | PHP, Laravel | In progress, through php-metrics |
+| django-metrics | Python, Django | In progress |
+
+Counters already agree between PHP and Django. Histograms do not yet: the two
+write bucket bounds differently, so do not share one between them until both
+are listed here as supported.
+
+## Contents
+
+The parts are added as they are settled:
+
+1. How numbers are written.
+2. The Redis layout: keys, fields, labels and the layout version.
+3. Write cases: the exact Redis contents each operation must produce.
+4. The common interface, with its spelling in each language.
+5. The built-in metrics: names, labels and buckets.
+
+## Using the fixtures
+
+Copy the fixtures into the library at a fixed commit of this repository, record
+that commit beside them, and run them in the library's CI.
+
+## License
+
+MIT
