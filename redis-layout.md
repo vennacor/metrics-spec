@@ -91,18 +91,22 @@ text like this:
 1. A boolean becomes `true` or `false`, a null becomes the empty string, and a
    PHP backed enum becomes its value.
 2. Anything else is cast to a string.
-3. Invalid UTF-8 is replaced with `?`. PHP takes the replacement from
-   `mb_substitute_character`, whose default is `?`. Keep the default.
+3. Invalid UTF-8 is replaced with `?`: one for a character that is cut short
+   (`E2 82`), one for each other invalid byte (`C0 AF` gives two, `ED A0 80`
+   three). PHP takes the replacement from `mb_substitute_character`, whose
+   default is `?`. Keep the default.
 4. The result is cut to 200 code points. Two values with the same first 200
    code points are one series.
 
-django-metrics does not do steps 3 and 4 yet, so a longer value or one with
-invalid UTF-8 can make a second series.
+django-metrics does not do steps 3 and 4 yet. A longer value can make a second
+series. Invalid UTF-8 that Python holds as a lone surrogate is written as an
+escape like `\udcff`, which PHP cannot decode, so php-metrics stops the whole
+scrape with an error. A library must never write such an escape.
 
-Integers keep every digit. PHP casts a float with the number of significant
-digits in its `precision` setting, 14 by default. In PHP, pass a float label
-value as a string if it has more digits than that or an exponent, or if apps
-that share the store use different settings.
+Integers keep every digit. The text of a float depends on the language and its
+settings: PHP casts `1.0` to `1` and uses the number of significant digits in its
+`precision` setting, 14 by default, while Python casts it to `1.0`. Pass float
+label values as strings.
 
 The arrays and objects in field names, members and `__meta` are JSON without
 spaces. Strings in them are escaped like this:
