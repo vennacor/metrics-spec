@@ -91,18 +91,29 @@ text like this:
 1. A boolean becomes `true` or `false`, a null becomes the empty string, and a
    PHP backed enum becomes its value.
 2. Anything else is cast to a string.
-3. Invalid UTF-8 is replaced with `?`.
+3. Invalid UTF-8 is replaced with `?`. PHP takes the replacement from
+   `mb_substitute_character`, whose default is `?`. Keep the default.
 4. The result is cut to 200 code points. Two values with the same first 200
    code points are one series.
 
-Integers keep every digit. PHP casts a float with 14 significant digits, so in
-PHP, pass a float label value with more than 14 digits or an exponent as a
-string.
+django-metrics does not do steps 3 and 4 yet, so a longer value or one with
+invalid UTF-8 can make a second series.
+
+Integers keep every digit. PHP casts a float with the number of significant
+digits in its `precision` setting, 14 by default. In PHP, pass a float label
+value as a string if it has more digits than that or an exponent, or if apps
+that share the store use different settings.
 
 The arrays and objects in field names, members and `__meta` are JSON without
-spaces. `/` is escaped as `\/`, non-ASCII text is written as `\uXXXX` (two of
-them above U+FFFF), and DEL is written raw. django-metrics does not match the
-DEL rule yet: it writes `\u007f`, so a value with DEL makes two series.
+spaces. Strings in them are escaped like this:
+
+- `"`, `\` and `/` are written `\"`, `\\` and `\/`.
+- Backspace, tab, line feed, form feed and carriage return are written `\b`,
+  `\t`, `\n`, `\f` and `\r`.
+- Other characters below U+0020 and all non-ASCII characters are written
+  `\uXXXX` with lower case hex digits, as a surrogate pair above U+FFFF.
+- All other ASCII is written raw, DEL included. django-metrics does not match the
+  DEL rule yet: it writes `\u007f`, so a value with DEL makes two series.
 
 ## How numbers are written
 
@@ -131,8 +142,10 @@ that every library must reproduce.
 - Bounds are raw JSON numbers, not strings, in histogram field names
   (`{"b":2.5,"labelValues":[]}`) and in the `buckets` list of `__meta`. The one
   exception is the field of the last bucket, whose `b` is the string `"+Inf"`.
-- Readers find a histogram field by this exact text. A field that spells a bound
-  of `__meta` another way is not counted.
+- Readers decode each bound in `__meta`, spell it by these rules and look for
+  histogram fields with that text. A field that spells its bound another way is
+  not counted, even if `__meta` spells it the same way: with `[1.0]` in `__meta`,
+  a field with `"b":1` is counted and one with `"b":1.0` is not.
 
 Totals that Redis increments with `HINCRBYFLOAT` are spelled by Redis. A library
 controls the increment it sends, not the stored total.
@@ -158,7 +171,8 @@ until `forget()`, `wipe()` or another `replace()`.
 
 **Rendering** reads the three index sets and then each hash. Families are sorted
 by name. A hash without `__meta` is skipped. A histogram field whose bound is not
-spelled as in `__meta` is not counted. A field that is not valid JSON stops the
+spelled by the rules in [How numbers are written](#how-numbers-are-written) is
+not counted. A field that is not valid JSON stops the
 scrape with an error. Each hash is read at one moment, the whole scrape is not.
 The order of series in the scrape is not part of the contract.
 
