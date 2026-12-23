@@ -25,7 +25,7 @@ are listed here as supported.
 The parts are added as they are settled:
 
 1. [How numbers are written](redis-layout.md#how-numbers-are-written).
-2. The Redis layout: keys, fields, labels and the layout version.
+2. [The Redis layout: keys, fields, labels and the layout version](redis-layout.md).
 3. Write cases: the exact Redis contents each operation must produce.
 4. The common interface, with its spelling in each language.
 5. The built-in metrics: names, labels and buckets.
