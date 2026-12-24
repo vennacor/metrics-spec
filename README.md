@@ -17,11 +17,13 @@ code.
 | django-metrics | Python, Django | Follows the Redis layout after 0.2.0 (not released yet) |
 
 From those versions, PHP and Django can share counters and histograms. The
-exception is counters made with `django_metrics.compat`, which
-[php-metrics misreads](redis-layout.md). Every django-metrics CI run plays the
-shared write cases with both libraries against one Redis. Earlier versions write bucket bounds differently, so do not share a
-histogram with them. When you upgrade, wipe the stored metrics once, after the
-last old worker has stopped.
+exception is metrics made with `django_metrics.compat`: do not share them with
+PHP. Every django-metrics CI run plays the shared write cases with both
+libraries against one Redis.
+
+Earlier versions write bucket bounds differently, so do not share a histogram
+with them. When you upgrade, wipe the stored metrics once, after the last old
+worker has stopped.
 
 ## Contents
 
