@@ -15,9 +15,14 @@ end.
   `forget()` throw. Collecting throws in php-metrics. In django-metrics the
   command `metrics collect` fails, and `metrics.collect()` logs the error and
   pauses recording. `wipe()` still works and removes the key.
-- `wipe()` finds the data through the index sets. A later version must keep the
-  index sets and the key names on this page, so that an older library can still
-  wipe the store. A layout that needs other keys must use another prefix.
+- `wipe()` finds metrics through the index sets, so it deletes only what they
+  list. A later version must keep the index sets and the key names on this page,
+  so that an older library can still delete its metrics. A layout that needs
+  other keys must use another prefix.
+- `wipe()` in one library can leave the keys that only another library writes. See
+  [the last section](#keys-and-fields-only-django-metrics-writes). After a
+  `forget()` or `wipe()` in php-metrics, a histogram made again under the same
+  name can show an old exemplar in django-metrics.
 - Writes check the version in the same script as the write. `prune()` and
   `forget()` check it once at the start, so a store changes version only after
   its old workers have stopped.
@@ -105,8 +110,9 @@ text like this:
 4. The result is cut to 200 code points. Two values with the same first 200
    code points are one series.
 
-A lone surrogate in a Python string counts as invalid UTF-8. A library must never
-write one as an escape like `\udcff`: PHP cannot decode it, so php-metrics would
+Each lone surrogate in a Python string counts as invalid UTF-8 and becomes one `?`,
+so a cut character can become more than one. A library must never write a lone
+surrogate as an escape like `\udcff`: PHP cannot decode it, so php-metrics would
 stop the whole scrape with an error.
 
 Integers keep every digit. The text of a float depends on the language and its
