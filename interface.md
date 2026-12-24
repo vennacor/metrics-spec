@@ -216,8 +216,10 @@ the library builds on the usual Prometheus client instead. The first one is for
 #### Sending in the background
 
 A background thread holds up no request, so it can wait longer for Redis and keep
-what it could not send. Recording itself never waits for Redis. The rest of
-[Buffering](#buffering) still applies.
+what it could not send. Recording itself never waits for Redis. The library sends
+on its own schedule, so a request or job does not send at its end and does not
+need `flush`. As in [Buffering](#buffering), the Redis client must not repeat a
+write by itself.
 
 - Before it sends values, the library checks that the connection works, and
   connects again if it does not. If that fails for any reason, including a refused
