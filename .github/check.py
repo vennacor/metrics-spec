@@ -12,15 +12,20 @@ def prose(path):
 
 
 def anchors(path):
-    return {
-        re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
-        for heading in re.findall(r"^#+ (.+)$", prose(path), re.M)
-    }
+    found = set()
+    for heading in re.findall(r"^#+ (.+)$", prose(path), re.M):
+        slug = anchor = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+        repeat = 0
+        while anchor in found:
+            repeat += 1
+            anchor = f"{slug}-{repeat}"
+        found.add(anchor)
+    return found
 
 
 links = 0
 for page in sorted(root.rglob("*.md")):
-    for link in re.findall(r"\]\(([^)\s]+)\)", prose(page)):
+    for link in re.findall(r"(?:\]\(|^ {0,3}\[[^\]]+\]:)\s*<?([^)\s>]+)", prose(page), re.M):
         if re.match(r"\w+:", link):
             continue
         links += 1
@@ -33,14 +38,17 @@ for page in sorted(root.rglob("*.md")):
 
 numbers = json.loads((root / "fixtures/numbers.json").read_text())
 for number, text in numbers:
-    if float(text) != number:
+    if type(number) not in (int, float) or not isinstance(text, str):
+        errors.append(f"numbers.json: {[number, text]} is not a number and its text")
+    elif float(text) != number:
         errors.append(f"numbers.json: {text} does not read back as {number!r}")
 
 commands = (root / "fixtures/layout/store.jsonl").read_text().splitlines()
 for line, command in enumerate(commands, 1):
     try:
-        if not all(isinstance(part, str) for part in json.loads(command)):
-            errors.append(f"store.jsonl:{line}: every part must be a string")
+        parts = json.loads(command)
+        if not (parts and isinstance(parts, list) and all(isinstance(part, str) for part in parts)):
+            errors.append(f"store.jsonl:{line}: not a command made of strings")
     except ValueError as error:
         errors.append(f"store.jsonl:{line}: {error}")
 
