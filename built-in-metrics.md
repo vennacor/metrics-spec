@@ -193,7 +193,8 @@ Recorded whenever the app has gauges that are collected on a schedule.
 `metrics_dropped_writes_total` counts recorded values that were lost. `reason` is
 `redis_unavailable`, `schema_conflict`, `series_limit`, `asgi_overload` or
 `invalid`. Both counters about lost writes can count a loss twice when Redis does
-not answer in time.
+not answer in time. Other counters can too if the Redis client repeats writes, see
+[Buffering](interface.md#buffering).
 
 `reason` on `queue_jobs_rejected_total` is `unknown`, for a task the worker does
 not know, or `rejected`. `role` is `web`, `celery_worker`, `celery_beat` or
@@ -218,6 +219,7 @@ them only.
 | django-metrics | `queue_job_wait_seconds` | For Django's own tasks, a deferred task's delay counts as waiting |
 | laravel-metrics | `octane_worker_requests` | No bucket at 1 |
 | laravel-metrics | `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` is any text the app passed |
+| django-metrics | `queue_oldest_pending_job_age_seconds` | A message without a publish time, such as one sent before django-metrics was installed, counts as sent just now, so an old backlog can show an age near 0 |
 | django-metrics | `http_request_duration_seconds`, `http_request_size_bytes`, `http_response_size_bytes`, `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` can also be `TRACE` or `CONNECT` |
 | django-metrics | `mail_sent_total` | No `mailable` label |
 | django-metrics | `auth_events_total` | No `guard` label |

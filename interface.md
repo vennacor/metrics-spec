@@ -66,6 +66,10 @@ limits the number of series per metric and drops new series beyond it. The limit
 is 1000 unless the app sets another. Laravel and Django allow
 `http_request_duration_seconds` 10000.
 
+A gauge collected on a schedule is different, because each run replaces all of its
+series. PHP applies no limit to it. Django refuses a run that has more series than
+the limit: it stores none of them and keeps the earlier ones.
+
 ## Mistakes and failures
 
 Recording a metric must never break the app.
@@ -113,8 +117,13 @@ Buffering changes when a value is written, never what is written.
 
 A batch is sent once. If sending fails, for any reason, it is dropped and
 reported. After a timeout nobody knows whether Redis applied it, so sending it
-again could count it twice. The Redis client must not be set to repeat writes
-either.
+again could count it twice.
+
+Some Redis clients send a write again on their own, and do so by default. The
+library turns this off when it makes the client. When the app passes its own
+client, the app turns it off, and the library does not check that. Which clients do
+this is in the language pages. For Redis Cluster in Python it cannot be turned off
+yet.
 
 ## Testing
 
@@ -163,7 +172,14 @@ prefix:
   [Not done yet](built-in-metrics.md#not-done-yet) in one app only. If the
   definitions differ, the app that writes first decides, and the other app's
   values are dropped.
-- If both apps need such a group, give them separate prefixes.
+- Let only one Django app on a prefix collect gauges on a schedule. Django apps
+  with the same prefix share one lock for each minute, so the others skip that run
+  even if their gauges or namespace differ.
+- `prune` deletes the old series of every app on the prefix, so the app with the
+  shortest time decides for all of them. Laravel runs it every day, for series not
+  written for 90 days unless the app sets another time. The series limit counts
+  the series of all apps together.
+- If two apps cannot follow these rules, give them separate prefixes.
 
 Scrape the store through one app. Every app that serves it returns the same
 counters and histograms, so scraping two of them counts everything twice. If
