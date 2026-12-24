@@ -205,7 +205,9 @@ that store by php-metrics v1.0.0-rc.2, before the layout key existed.
 
 [`fixtures/layout/writes.json`](fixtures/layout/writes.json) is a list of
 cases. Each case says which calls to make and what the store then holds. Gauges
-have no cases.
+have no cases. Use a real Redis on a platform whose `long double` is wider than a
+`double`, such as the official Linux images on x86-64 or arm64. Redis adds with
+that type, so elsewhere a total like `4.9` can have other digits.
 
 To run a case, start with an empty database and no client prefix. Send the Redis
 commands in `before`. Then make the calls in `steps`, in order.
@@ -215,7 +217,7 @@ commands in `before`. Then make the calls in `steps`, in order.
 - `op` is `counter` or `histogram`, which define a metric, or `inc` or
   `observe`, which record. `histogram` has `buckets`.
 - A step with `refused` must leave the store unchanged. How the library reports
-  it is up to the library.
+  it is up to the library. Every other step must succeed without an error.
 
 Then compare the whole database with `store`.
 
