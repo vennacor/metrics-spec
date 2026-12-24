@@ -10,6 +10,10 @@ Read this before changing any metrics library.
   Say in the pull request whether existing data still works.
 - Never edit a library's copy of a fixture. Change it here and copy it again
   from the merged commit.
+- Before adding or changing a built-in metric in a library, change
+  [built-in-metrics.md](built-in-metrics.md). When a library catches up, remove
+  its row from "Not done yet" there.
+- A new language gets a page in `languages/`, added with its first release.
 - Do not describe a library as supporting something until its CI runs the
   fixtures for it.
 - Keep library code out of this repository.
