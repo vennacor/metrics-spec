@@ -11,8 +11,13 @@ end.
 - Every successful write and `replace()` sets it if it is missing. A refused
   write sets nothing.
 - If it holds anything else, or is not a string, the store is refused. A write
-  and a `replace()` change nothing and report an error. Rendering, collecting,
-  `prune()` and `forget()` throw. `wipe()` still works and removes the key.
+  and a `replace()` change nothing and report an error. Rendering, `prune()` and
+  `forget()` throw. Collecting throws in php-metrics. In django-metrics the
+  command `metrics collect` fails, and `metrics.collect()` logs the error and
+  pauses recording. `wipe()` still works and removes the key.
+- `wipe()` finds the data through the index sets. A later version must keep the
+  index sets and the key names on this page, so that an older library can still
+  wipe the store. A layout that needs other keys must use another prefix.
 - Writes check the version in the same script as the write. `prune()` and
   `forget()` check it once at the start, so a store changes version only after
   its old workers have stopped.
