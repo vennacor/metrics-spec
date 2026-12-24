@@ -109,6 +109,10 @@ fn an_order_is_counted() {
 - Recording a shared metric does not wait for Redis. A background thread sends the
   values, and reports Redis failures and a stored definition that differs. A
   reached series limit is reported from there or by the call that records.
+- While Redis is down, values stay in memory and are sent when it answers again,
+  as in [Sending in the background](../interface.md#sending-in-the-background).
+  Values are sent in groups of 200 series. If sending a group fails, that group is
+  dropped, because Redis may have counted it, and the other groups are kept.
 - `flush()` blocks its thread for at most about one second. Dropping the last
   `Metrics` and shared handle sends the rest in the same way. Handles kept in a
   `static` are never dropped, so call `flush()` at the end of `main`.
