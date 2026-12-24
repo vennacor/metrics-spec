@@ -11,12 +11,23 @@ end.
 - Every successful write and `replace()` sets it if it is missing. A refused
   write sets nothing.
 - If it holds anything else, or is not a string, the store is refused. A write
-  and a `replace()` change nothing and report an error. Rendering, collecting,
-  `prune()` and `forget()` throw. `wipe()` still works and removes the key.
+  and a `replace()` change nothing and report an error. Rendering, `prune()` and
+  `forget()` throw. Collecting throws in php-metrics. In django-metrics the
+  command `metrics collect` fails, and `metrics.collect()` logs the error and
+  pauses recording. `wipe()` still works and removes the key.
+- `wipe()` finds metrics through the index sets, so it deletes only what they
+  list. A later version must keep the index sets and the key names on this page,
+  so that an older library can still delete its metrics. A layout that needs
+  other keys must use another prefix.
+- `wipe()` in one library can leave the keys that only another library writes. See
+  [the last section](#keys-and-fields-only-django-metrics-writes). After a
+  `forget()` or `wipe()` in php-metrics, a histogram made again under the same
+  name can show an old exemplar in django-metrics.
 - Writes check the version in the same script as the write. `prune()` and
   `forget()` check it once at the start, so a store changes version only after
   its old workers have stopped.
-- django-metrics does not write or check this key yet.
+- django-metrics 0.2.0 and older do not write or check this key, and write some
+  label text and bucket bounds differently from this page.
 
 ## Prefix
 
@@ -74,8 +85,9 @@ A JSON object with these members:
 | `buckets` | Histograms only: the bounds as numbers, without `+Inf` |
 
 - The first `__meta` stays until `forget()`, `wipe()` or a `prune()` that
-  removes the last series. In php-metrics only `replace()` rewrites it.
-  django-metrics rewrites it on every write.
+  removes the last series. In php-metrics only `replace()` rewrites it. In
+  django-metrics a gauge that is replaced as a whole rewrites it, and a write can
+  change its `expires`.
 - A write whose `labelNames` or `buckets` differ from the stored ones is refused
   and changes nothing. Bounds are compared as numbers. Other members are not
   compared.
@@ -98,15 +110,15 @@ text like this:
 4. The result is cut to 200 code points. Two values with the same first 200
    code points are one series.
 
-django-metrics does not do steps 3 and 4 yet. A longer value can make a second
-series. Invalid UTF-8 that Python holds as a lone surrogate is written as an
-escape like `\udcff`, which PHP cannot decode, so php-metrics stops the whole
-scrape with an error. A library must never write such an escape.
+Each lone surrogate in a Python string counts as invalid UTF-8 and becomes one `?`,
+so a cut character can become more than one. A library must never write a lone
+surrogate as an escape like `\udcff`: PHP cannot decode it, so php-metrics would
+stop the whole scrape with an error.
 
 Integers keep every digit. The text of a float depends on the language and its
 settings: PHP casts `1.0` to `1` and uses the number of significant digits in its
-`precision` setting, 14 by default, while Python casts it to `1.0`. Pass float
-label values as strings.
+`precision` setting, 14 by default, while django-metrics writes it as a
+[number](#how-numbers-are-written). Pass float label values as strings.
 
 The arrays and objects in field names, members and `__meta` are JSON without
 spaces. Strings in them are escaped like this:
@@ -116,8 +128,7 @@ spaces. Strings in them are escaped like this:
   `\t`, `\n`, `\f` and `\r`.
 - Other characters below U+0020 and all non-ASCII characters are written
   `\uXXXX` with lower case hex digits, as a surrogate pair above U+FFFF.
-- All other ASCII is written raw, DEL included. django-metrics does not match the
-  DEL rule yet: it writes `\u007f`, so a value with DEL makes two series.
+- All other ASCII is written raw, DEL included.
 
 ## How numbers are written
 
