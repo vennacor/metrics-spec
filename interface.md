@@ -81,6 +81,9 @@ Recording a metric must never break the app.
 | A write the store refuses: the stored labels or buckets differ, or the series limit is reached | Raises an error. For values sent by `flush` or at the end of a request, reported | Reported, at most once an hour for each message, and that value is dropped |
 | Redis is down or slow, or the store has a layout version the library does not support | Reported, and writing to Redis pauses for 30 seconds | The same |
 
+- The last row, the pause and the short timeouts are for libraries that write to
+  Redis while a request is being served. A library that sends from a background
+  thread follows [Sending in the background](#sending-in-the-background) instead.
 - What is due to be written during a pause is dropped. Values still in a buffer
   when the pause ends are written as usual.
 - Processes need not share a pause. PHP keeps it between requests only with APCu,
@@ -118,7 +121,9 @@ Buffering changes when a value is written, never what is written.
 
 A batch is sent once. If sending fails, for any reason, it is dropped and
 reported. After a timeout nobody knows whether Redis applied it, so sending it
-again could count it twice.
+again could count it twice. A library that sends from a background thread keeps
+the values it had not sent yet, see
+[Sending in the background](#sending-in-the-background).
 
 Some Redis clients send a write again on their own, and do so by default. The
 library turns this off when it makes the client. When the app passes its own
@@ -200,9 +205,33 @@ the library builds on the usual Prometheus client instead. The first one is for
 - Only counters and histograms can be shared.
 - Shared metrics have their own settings: Redis address, prefix, namespace and
   default labels.
-- Shared values are buffered and sent every second and when the process stops,
-  by the rules in [Buffering](#buffering).
+- Shared values are buffered and sent from a background thread, every second and
+  when the process stops, by the rules in
+  [Sending in the background](#sending-in-the-background).
 - The process does not serve shared totals. The app that owns the store does.
 - One name used for both a local and a shared metric is a mistake.
 - Process metrics keep the names Prometheus clients normally give them, without
   the namespace.
+
+#### Sending in the background
+
+A background thread holds up no request, so it can wait longer for Redis and keep
+what it could not send. Recording itself never waits for Redis. The rest of
+[Buffering](#buffering) still applies.
+
+- Before it sends values, the library checks that the connection works, and
+  connects again if it does not. If that fails for any reason, including a refused
+  login or a server that is still loading, nothing was sent. All values stay in
+  memory, new ones are added to them, and the library tries again about a second
+  later. There is no 30-second pause.
+- If sending fails after values went out, the values that may have reached Redis
+  are dropped and never sent again. Values not sent yet stay in memory.
+- Values Redis refuses are dropped. If the store has a layout version that the
+  library does not support or cannot read, that is all of them.
+- Connection and read timeouts are about 1 second each.
+- A failure is reported at most once an hour for each message, also while
+  developing. The report says whether values were kept or dropped.
+- The series limit also bounds what is kept in memory. New series over it are
+  dropped and reported, also during an outage. With a limit of 0 nothing bounds it.
+- `flush` and the end of the process make one try and wait at most about 1 second.
+  What is still in memory when the process ends is lost.
