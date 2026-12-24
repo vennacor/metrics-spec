@@ -12,9 +12,9 @@ code.
 
 | Library | Language | Status against this standard |
 | --- | --- | --- |
-| [php-metrics](https://github.com/vennacor/php-metrics) | PHP | Follows the Redis layout from 1.0.0-rc.3 (not released yet) |
-| laravel-metrics | PHP, Laravel | In progress, through php-metrics |
-| django-metrics | Python, Django | Follows the Redis layout after 0.2.0 (not released yet) |
+| [php-metrics](https://github.com/vennacor/php-metrics) | PHP | Follows the Redis layout from 1.0.0-rc.3 |
+| laravel-metrics | PHP, Laravel | Follows the Redis layout after 1.0.0-rc.2 (not released yet), through php-metrics |
+| django-metrics | Python, Django | Follows the Redis layout from 0.3.0 |
 
 From those versions, PHP and Django can share counters and histograms. The
 exception is metrics made with `django_metrics.compat`: do not share them with
