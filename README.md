@@ -12,13 +12,15 @@ code.
 
 | Library | Language | Status against this standard |
 | --- | --- | --- |
-| [php-metrics](https://github.com/vennacor/php-metrics) | PHP | In progress |
+| [php-metrics](https://github.com/vennacor/php-metrics) | PHP | Follows the Redis layout from 1.0.0-rc.3 (not released yet) |
 | laravel-metrics | PHP, Laravel | In progress, through php-metrics |
-| django-metrics | Python, Django | In progress |
+| django-metrics | Python, Django | Follows the Redis layout after 0.2.0 (not released yet) |
 
-Counters already agree between PHP and Django. Histograms do not yet: the two
-write bucket bounds differently, so do not share one between them until both
-are listed here as supported.
+From those versions, PHP and Django can share counters and histograms. Every
+django-metrics CI run plays the shared write cases with both libraries against
+one Redis. Earlier versions write bucket bounds differently, so do not share a
+histogram with them. When you upgrade, wipe the stored metrics once, after the
+last old worker has stopped.
 
 ## Contents
 
