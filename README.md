@@ -27,13 +27,13 @@ worker has stopped.
 
 ## Contents
 
-The parts are added as they are settled:
-
 1. [How numbers are written](redis-layout.md#how-numbers-are-written).
 2. [The Redis layout: keys, fields, labels and the layout version](redis-layout.md).
 3. [Write cases: the exact Redis contents each operation must produce](redis-layout.md#write-cases).
-4. The common interface, with its spelling in each language.
-5. The built-in metrics: names, labels and buckets.
+4. [The common interface: operations and behavior](interface.md).
+5. [The built-in metrics: names, labels and buckets](built-in-metrics.md).
+6. How each language spells the interface: [PHP and Laravel](languages/php.md),
+   [Python and Django](languages/python.md).
 
 ## Using the fixtures
 
