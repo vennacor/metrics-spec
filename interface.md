@@ -6,6 +6,7 @@ the common ones. Each library spells them in its language's own style:
 - [PHP and Laravel](languages/php.md)
 - [Python and Django](languages/python.md)
 - [Rust](languages/rust.md)
+- [Go](languages/go.md)
 
 A library may offer more than this. It must not give one of these operations a
 different meaning.
@@ -197,8 +198,9 @@ through Django: PHP shows expired gauges, and wrong samples for such counters, s
 
 PHP and Python web processes cannot keep totals in memory, so their libraries
 store every metric in Redis. In a language where one process serves all requests,
-the library builds on the usual Prometheus client instead. The first one is for
-[Rust](languages/rust.md). These rules are for all of them:
+the library builds on the usual Prometheus client instead, as those for
+[Rust](languages/rust.md) and [Go](languages/go.md) do. These rules are for all of
+them:
 
 - A metric is local unless it is marked as shared. Local metrics live in the
   process and are scraped from it. No Redis is needed until a metric is shared.
