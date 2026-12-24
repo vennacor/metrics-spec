@@ -45,6 +45,7 @@ fn main() {
         .default_label("environment", "production")
         .shared(
             Shared::new("redis://127.0.0.1:6379/0")
+                .prefix("shop_metrics_")
                 .namespace("shop")
                 .default_label("environment", "production"),
         )
@@ -87,24 +88,33 @@ fn an_order_is_counted() {
 ## Behavior
 
 - In strict mode a mistake panics. Otherwise it is reported and the call does
-  nothing. Strict mode is on when the app is built with debug assertions, as
-  `cargo run` and `cargo test` do by default. `strict(true)` or `strict(false)` on
-  the builder overrides this. A fake is always strict.
-- Reports are `tracing` errors with the target `vennacor_metrics`.
+  nothing. If the mistake is in the definition, or a shared metric is defined
+  without `.shared(...)`, the handle also drops every later value. Strict mode is
+  on when the app is built with debug assertions, as `cargo run` and `cargo test`
+  do by default. `strict(true)` or `strict(false)` on the builder overrides this. A
+  fake is always strict.
+- Reports are `tracing` errors with the target `vennacor_metrics`. The app must
+  install a `tracing` subscriber to see them.
 - `build()` returns an error when the settings are invalid.
 - Shared metrics use the prefix, namespace and default labels of `Shared`, not
-  those of the builder. The prefix is `metrics:` unless the app sets another. The
-  namespace must be set, and may be empty.
+  those of the builder. The namespace must be set, and may be empty. The default
+  buckets are the builder's.
+- `prefix` on `Shared` must be the same as in the other apps. The default is
+  `metrics:`, but `<namespace>_metrics_` in django-metrics and `<app>_metrics_` in
+  laravel-metrics. With another prefix the values go to a separate store and
+  nothing is reported.
 - `max_series` on `Shared` sets the series limit, and `max_series_for` sets it for
-  one metric. 0 means no limit.
+  one metric, by its name without the namespace. 0 means no limit.
 - Recording a shared metric does not wait for Redis. A background thread sends the
-  values. Redis failures, a reached series limit and a stored definition that
-  differs are reported from there.
-- `flush()` waits at most about one second. Dropping the last `Metrics` and shared
-  handle sends the rest in the same way.
+  values, and reports Redis failures and a stored definition that differs. A
+  reached series limit is reported from there or by the call that records.
+- `flush()` blocks its thread for at most about one second. Dropping the last
+  `Metrics` and shared handle sends the rest in the same way. Handles kept in a
+  `static` are never dropped, so call `flush()` at the end of `main`.
 - `render()` returns local metrics only. Another app serves the shared totals.
 - `registry(registry)` on the builder adds the metrics to the app's own
-  `prometheus` registry, and `render()` then returns both.
+  `prometheus` registry, and `render()` then returns both. A collector in that
+  registry must not define a metric while it collects, or the scrape hangs.
 - `process_metrics()` on the builder adds the process metrics on Linux.
 - A fake has no namespace and no default labels. Shared metrics work on it without
   settings and without Redis. An assertion about a metric or label that does not

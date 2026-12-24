@@ -6,7 +6,8 @@ for all of them.
 
 This page is the target. [Not done yet](#not-done-yet) lists where laravel-metrics
 and django-metrics still differ. A row goes away when the fix is on the library's
-main branch, which can be before it is released.
+main branch, which can be before it is released, so check that
+your version has it.
 
 ## Rules
 
