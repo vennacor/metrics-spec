@@ -101,9 +101,9 @@ fn an_order_is_counted() {
   buckets are the builder's.
 - `prefix` on `Shared` must be the same as in the other apps. The default is
   `metrics:`, but `<namespace>_metrics_` in django-metrics and `<app>_metrics_` in
-  laravel-metrics. With a prefix that differs, [braces
-  aside](../redis-layout.md), the values go to a separate store and nothing is
-  reported.
+  laravel-metrics. If the [prefix in the
+  keys](../redis-layout.md#prefix) differs, the values go to a separate store and
+  nothing is reported.
 - `max_series` on `Shared` sets the series limit, and `max_series_for` sets it for
   one metric, by its name without the namespace. 0 means no limit.
 - Recording a shared metric does not wait for Redis. A background thread sends the
