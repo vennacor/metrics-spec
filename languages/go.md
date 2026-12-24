@@ -109,12 +109,14 @@ func TestAnOrderIsCounted(t *testing.T) {
 Go cannot tell a setting that is left out from an empty one. Three settings of
 `Shared` therefore differ from the other libraries:
 
-- `MaxSeries: 0` means the default of 1000. A negative number means no limit. In
-  `MaxSeriesFor`, which sets the limit for one metric by its name without the
-  namespace, 0 means no limit too.
+- `MaxSeries: 0` means the default of 1000. In the other libraries 0 means no
+  limit. Here a negative number does. In `MaxSeriesFor`, which sets the limit for
+  one metric by its name without the namespace, 0 means no limit too.
 - An empty `Prefix` means `metrics:`. In the other libraries an empty prefix gives
   the same keys as `metrics`, so set `Prefix: "metrics"` to share with such an app.
 - A `Namespace` that is left out is no error. The names then have no namespace.
+  PHP and Rust refuse a namespace that is left out. Django and Laravel have a
+  default for it.
 
 ## Behavior
 
