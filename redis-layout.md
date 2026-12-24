@@ -201,6 +201,34 @@ an empty database without a client prefix.
 [`fixtures/layout/expected.txt`](fixtures/layout/expected.txt) is the scrape of
 that store by php-metrics v1.0.0-rc.2, before the layout key existed.
 
+## Write cases
+
+[`fixtures/layout/writes.json`](fixtures/layout/writes.json) is a list of
+cases. Each case says which calls to make and what the store then holds. Gauges
+have no cases. Use a real Redis on a platform whose `long double` is wider than a
+`double`, such as the official Linux images on x86-64 or arm64. Redis adds with
+that type, so elsewhere a total like `4.9` can have other digits.
+
+To run a case, start with an empty database and no client prefix. Send the Redis
+commands in `before`. Then make the calls in `steps`, in order.
+
+- `settings` configures the library. `now` is the Unix time of every write.
+- Each `writer` number is its own registry with those settings.
+- `op` is `counter` or `histogram`, which define a metric, or `inc` or
+  `observe`, which record. `histogram` has `buckets`.
+- A step with `refused` must leave the store unchanged. How the library reports
+  it is up to the library. Every other step must succeed without an error.
+
+Then compare the whole database with `store`.
+
+- The database holds exactly the keys in `store`.
+- The JSON type gives the Redis type. A string is a string key. An array is a
+  set, compared without order. An object with number values is a sorted set, with
+  scores compared as numbers. An object with string values and a `__meta` object
+  is a hash.
+- Fields and values are compared byte for byte, except `__meta`. It is compared
+  as parsed JSON, with numbers by value.
+
 ## Keys and fields only django-metrics writes
 
 What php-metrics does with them, checked by running it on a store seeded by
