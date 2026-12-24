@@ -15,10 +15,12 @@ libraries, laravel-metrics 1.0.0-rc.3 and django-metrics 0.3.0 and 0.3.1, still 
   come after them.
 - A framework that has no value for a label records an empty string. It never
   leaves the label out, because that would make a different metric.
-- A framework leaves out a metric it cannot measure. It does not record a zero.
+- A framework leaves out a value it cannot measure. It does not record a zero.
 - A new built-in metric is added here first. If two frameworks can measure it,
   it goes in the shared tables.
-- Label values never hold arguments, query strings, ids or addresses.
+- Label values never hold arguments, query strings, record ids, email addresses or
+  full URLs. `host` is the exception for IP addresses, when the app calls one
+  directly. `process` holds a host name and process id unless the app sets it.
 
 Bucket lists used more than once:
 
@@ -63,7 +65,8 @@ these histograms too. A metric with its own list here keeps it.
   for Celery, and the backend's alias for Django's own tasks.
 - `job_class` is the class or the task name.
 - `status` is `processed`, `released` (it will run again) or `failed`. Celery also
-  has `time_limit` and `revoked`.
+  has `time_limit` and `revoked`. A task revoked before it started is recorded
+  with a duration of 0.
 - The wait is measured from dispatch, or from the end of the job's delay, to the
   start of the first attempt. Later attempts are not recorded.
 - `state` is `pending`, `delayed` or `reserved`, as far as the queue reports them.
@@ -81,7 +84,11 @@ these histograms too. A metric with its own list here keeps it.
 
 - `task` is a name for the task without its arguments.
 - `status` is `success`, `failed` or `skipped`. Celery does not report skipped
-  runs.
+  runs. Laravel leaves out a run that another server took.
+- A run whose duration is unknown is counted without a duration. In Laravel these
+  are tasks that run in the background, and some failures.
+- Celery records only tasks that Celery beat sent, once they succeed or fail. A
+  retry is not recorded.
 
 ### Outgoing HTTP requests
 
@@ -90,7 +97,7 @@ these histograms too. A metric with its own list here keeps it.
 | `http_client_request_duration_seconds` | histogram | `host`, `method`, `status` | default |
 | `http_client_connection_failures_total` | counter | `host`, `method` | |
 
-- `host` is the host name alone.
+- `host` is the host in the URL, without the port.
 - `method` follows the same list as for incoming requests.
 
 ### Database
@@ -152,6 +159,9 @@ Recorded whenever the app has gauges that are collected on a schedule.
 | `horizon_queue_wait_seconds` | gauge | `queue` | |
 | `horizon_queue_processes` | gauge | `queue` | |
 
+- The status of a notification is `sent` or `failed`, of a command `success` or
+  `failed`, and of a Horizon supervisor `running` or `paused`.
+
 ## Django only
 
 | Metric | Type | Labels | Buckets |
@@ -178,10 +188,16 @@ Recorded whenever the app has gauges that are collected on a schedule.
 | `process_start_time_seconds` | gauge | `process` | |
 | `python_gc_collections_total` | gauge | `process`, `generation` | |
 | `python_info` | gauge | `process`, `implementation`, `version` | |
+| `build_info` | gauge | `django_version`, `python_version` and the app's own, sorted by name | |
 
 `metrics_dropped_writes_total` counts recorded values that were lost. `reason` is
 `redis_unavailable`, `schema_conflict`, `series_limit`, `asgi_overload` or
-`invalid`.
+`invalid`. Both counters about lost writes can count a loss twice when Redis does
+not answer in time.
+
+`reason` on `queue_jobs_rejected_total` is `unknown`, for a task the worker does
+not know, or `rejected`. `role` is `web`, `celery_worker`, `celery_beat` or
+`other`.
 
 `process` tells the processes behind one scrape apart. The process and Python
 metrics are gauges because each process stores its own total.
@@ -189,7 +205,8 @@ metrics are gauges because each process stores its own total.
 ## Not done yet
 
 Until these are done, do not share these metrics between a Laravel and a Django
-app.
+app. If the two apps use one prefix and namespace, turn the group on in one of
+them only.
 
 | Library | Metric | Today |
 | --- | --- | --- |
@@ -197,6 +214,8 @@ app.
 | laravel-metrics | `queue_job_peak_memory_bytes` | No `connection` label |
 | laravel-metrics, django-metrics | `http_request_duration_seconds` | Uses the default list, which has no bucket at 2 |
 | laravel-metrics, django-metrics | `queue_job_wait_seconds`, `db_queries`, `db_query_duration_seconds` | No bucket at 0 |
+| laravel-metrics, django-metrics | `db_query_duration_seconds` | Uses the default list, so an app that changes that list changes this metric too |
+| django-metrics | `queue_job_wait_seconds` | For Django's own tasks, a deferred task's delay counts as waiting |
 | laravel-metrics | `octane_worker_requests` | No bucket at 1 |
 | laravel-metrics | `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` is any text the app passed |
 | django-metrics | `http_request_duration_seconds`, `http_request_size_bytes`, `http_response_size_bytes`, `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` can also be `TRACE` or `CONNECT` |
@@ -205,4 +224,5 @@ app.
 
 A change of labels or buckets makes the stored data of that metric unusable.
 After upgrading to a version that changes one, delete that metric's stored data
-once, when the last old process has stopped.
+once, when the last old process has stopped. Until then, the new processes'
+values for that metric are dropped, so keep the time between the two short.

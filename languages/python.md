@@ -15,14 +15,15 @@ library without Django is being built and will use the same spelling.
 | `observe` | `metrics.observe(name, value, **labels)` |
 | `time` | `with metrics.time(name, **labels):` or the same call as a decorator |
 | `render` | The `/metrics` view |
-| `flush` | Done by the middleware and the Celery integration |
+| `flush` | Done by the middleware and the Celery integration. Elsewhere, `with metrics.buffered():` sends when the block ends, and `metrics.flush(buffer)` inside `with metrics.buffered() as buffer:` sends earlier |
 | `prune` | `manage.py metrics prune --older-than 30d` |
 | `forget`, `wipe` | `manage.py metrics wipe <name>`, `manage.py metrics wipe` |
 | `fake` | `with metrics.fake() as fake:` or the `metrics_fake` pytest fixture |
 | assertions | `fake.assert_incremented(name, by, **labels)`, `assert_set(name, value, **labels)`, `assert_observed(name, times, **labels)`, `assert_nothing_recorded()` |
 
-Label values are keyword arguments. The name, amount and value are positional
-only, so a label can be called `name` or `value`.
+In the assertions, the labels, `by` and `times` are optional and not checked when
+left out. Label values are keyword arguments. The name, amount and value are
+positional only, so a label can be called `name` or `value`.
 
 Defining a metric returns a handle with the same recording operations, without the
 name: `orders.inc(channel="web")`.
@@ -57,5 +58,12 @@ def test_an_order_is_counted(metrics_fake):
   under `fake`.
 - In production, mistakes and Redis failures are logged on the `django_metrics`
   logger.
+- Under ASGI, the middleware always buffers a request's values and a background
+  thread sends them. When 16 batches are waiting or being sent, or the process is shutting down,
+  a batch is dropped and counted in `metrics_dropped_writes_total`.
+- `prune` first deletes the series of gauges defined with `expires` whose time has
+  passed, however short that is.
+- `assert_set` passes if any value set matches, and `assert_incremented` adds
+  decreases and zeros. The common interface says otherwise, and this will change.
 - Python also has `remove` and `clear`, which delete one series or all series of a
   metric, and `info`.
