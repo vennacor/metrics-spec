@@ -4,8 +4,10 @@ The metrics that libraries record without code in the app. The same thing has th
 same name, labels and buckets in every framework, so one dashboard or alert works
 for all of them.
 
-This page is the target. [Not done yet](#not-done-yet) lists where the released
-libraries, laravel-metrics 1.0.0-rc.3 and django-metrics 0.3.0 and 0.3.1, still differ.
+This page is the target. [Not done yet](#not-done-yet) lists where laravel-metrics
+and django-metrics still differ. A row goes away when the fix is on the library's
+main branch, which can be before it is released, so check that
+your version has it.
 
 ## Rules
 
@@ -218,7 +220,6 @@ them only.
 | laravel-metrics, django-metrics | `db_query_duration_seconds` | Uses the default list, so an app that changes that list changes this metric too |
 | django-metrics | `queue_job_wait_seconds` | For Django's own tasks, a deferred task's delay counts as waiting |
 | laravel-metrics | `octane_worker_requests` | No bucket at 1 |
-| laravel-metrics | `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` is any text the app passed |
 | django-metrics | `queue_oldest_pending_job_age_seconds` | A message without a publish time, such as one sent before django-metrics was installed, counts as sent just now, so an old backlog can show an age near 0 |
 | django-metrics | `http_request_duration_seconds`, `http_request_size_bytes`, `http_response_size_bytes`, `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` can also be `TRACE` or `CONNECT` |
 | django-metrics | `mail_sent_total` | No `mailable` label |

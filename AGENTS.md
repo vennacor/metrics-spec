@@ -13,7 +13,8 @@ Read this before changing any metrics library.
 - Before adding or changing a built-in metric in a library, change
   [built-in-metrics.md](built-in-metrics.md). When a library catches up, remove
   its row from "Not done yet" there.
-- A new language gets a page in `languages/`, added with its first release.
+- A new language gets a page in `languages/` once its library's CI passes the
+  fixtures. The README says whether the library is released.
 - Do not describe a library as supporting something until its CI runs the
   fixtures for it.
 - Keep library code out of this repository.
