@@ -17,13 +17,14 @@ code.
 | django-metrics | Python, Django | Follows the Redis layout from 0.3.0 |
 | [rust-metrics](https://github.com/vennacor/rust-metrics) | Rust | Not released yet. Passes the write cases on its main branch |
 | [go-metrics](https://github.com/vennacor/go-metrics) | Go | Not released yet. Passes the write cases on its main branch |
+| [elixir-metrics](https://github.com/vennacor/elixir-metrics) | Elixir, Phoenix | Not released yet. Passes the write cases on its main branch |
 
-From those versions, PHP and Django can share counters and histograms, and Rust
-and Go can share them from their main branches. The exception is metrics made with
-`django_metrics.compat`: do not share them with PHP, Rust or Go. Every
-django-metrics CI run plays the shared write cases with the PHP and Django
-libraries against one Redis. rust-metrics and go-metrics each play them alone in
-their own CI.
+From those versions, PHP and Django can share counters and histograms, and Rust,
+Go and Elixir can share them from their main branches. The exception is metrics
+made with `django_metrics.compat`: do not share them with PHP, Rust, Go or Elixir.
+Every django-metrics CI run plays the shared write cases with the PHP and Django
+libraries against one Redis. rust-metrics, go-metrics and elixir-metrics each play
+them alone in their own CI.
 
 Earlier versions write bucket bounds differently, so do not share a histogram
 with them. When you upgrade, wipe the stored metrics once, after the last old
@@ -38,7 +39,7 @@ worker has stopped.
 5. [The built-in metrics: names, labels and buckets](built-in-metrics.md).
 6. How each language spells the interface: [PHP and Laravel](languages/php.md),
    [Python and Django](languages/python.md), [Rust](languages/rust.md),
-   [Go](languages/go.md).
+   [Go](languages/go.md), [Elixir](languages/elixir.md).
 
 ## Using the fixtures
 
