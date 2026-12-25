@@ -7,7 +7,8 @@ for all of them.
 This page is the target. [Not done yet](#not-done-yet) lists where laravel-metrics
 and django-metrics still differ. A row goes away when the fix is on the library's
 main branch, which can be before it is released, so check that
-your version has it.
+your version has it. elixir-metrics has only the metrics for HTTP requests and
+jobs, for Phoenix and Oban.
 
 ## Rules
 
@@ -46,9 +47,9 @@ these histograms too. A metric with its own list here keeps it.
 
 - `method` is `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`.
   Anything else is `OTHER`.
-- `route` is the route's template with a leading slash, such as `/users/{user}`,
-  in the framework's own syntax. A request no route handled is `unmatched`. The
-  requested path is never a label value.
+- `route` is the route's template with a leading slash, in the framework's own
+  syntax, such as `/users/{user}` in Laravel or `/users/:id` in Phoenix. A request no
+  route handled is `unmatched`. The requested path is never a label value.
 - `status` is the response's status code.
 - Scrapes of the metrics endpoint are not recorded.
 - A Laravel app can add its own labels after these three. The metric then has a
@@ -64,15 +65,18 @@ these histograms too. A metric with its own list here keeps it.
 | `queue_oldest_pending_job_age_seconds` | gauge | `connection`, `queue` | |
 
 - `connection` is the configured name of the queue connection in Laravel, `celery`
-  for Celery, and the backend's alias for Django's own tasks.
-- `job_class` is the class or the task name.
+  for Celery, and the backend's alias for Django's own tasks. For Oban it is `oban`,
+  or the instance's name if the app gave it another one, such as `MyApp.Oban`.
+- `job_class` is the class, the task name or the Oban worker.
 - `status` is `processed`, `released` (it will run again) or `failed`. Celery also
   has `time_limit` and `revoked`. A task revoked before it started is recorded
-  with a duration of 0.
+  with a duration of 0. For Oban, a snoozed attempt is `released`, and a discarded or
+  cancelled one is `failed`.
 - The wait is measured from dispatch, or from the end of the job's delay, to the
   start of the first attempt. Later attempts are not recorded.
 - `state` is `pending`, `delayed` or `reserved`, as far as the queue reports them.
-  Celery reports only `pending`.
+  Celery reports only `pending`. For Oban, `available` is `pending`, `executing` is
+  `reserved`, and `scheduled`, `retryable` and `suspended` are `delayed`.
 - `queue_size` and `queue_oldest_pending_job_age_seconds` are a separate group,
   because the app has to name the queues.
 
