@@ -23,7 +23,7 @@ and builds on the `prometheus` package.
 | `observe` | `VennacorMetrics.observe(name, value, labels)` |
 | `time` | `VennacorMetrics.time(name, labels, fn -> ... end)`, which returns what the function returned |
 | `render` | `plug VennacorMetrics.Plug, path: "/metrics"` in the endpoint, or `VennacorMetrics.render()` for the text |
-| `flush` | `VennacorMetrics.flush()`. A normal stop of the app sends by itself |
+| `flush` | `VennacorMetrics.flush()`. A normal stop of the app sends by itself, but the end of a script does not |
 | `prune`, `forget`, `wipe` | Not supported |
 | `fake` | `fake()` from `VennacorMetrics.Testing`, in `setup` or in the test |
 | assertions | `assert_incremented(name, by: amount, labels: [...])`, `assert_set(name, value, labels: [...])`, `assert_observed(name, times: count, labels: [...])`, `assert_nothing_recorded()` |
@@ -133,6 +133,8 @@ end
   dropped, because Redis may have counted it, and the other groups are kept.
 - `flush()` and a normal stop of the app each wait at most about one second.
   `System.halt/1` and a killed VM lose what was not sent yet.
+- A script, a Mix task and a release's `eval` do not stop the app when they end. Call
+  `flush()` as their last step, or what was not sent yet is lost without a report.
 - Under Mix in the `test` environment shared metrics are checked but not sent.
   `send: true` in `shared` sends them there too, and `send: false` turns sending off
   anywhere.
@@ -146,9 +148,11 @@ end
 - `telemetry` takes the app's `Telemetry.Metrics` definitions and records their
   events. Their names get no namespace. Summaries are skipped and reported once.
   A mistake in an event is reported and never raises. On a fake it fails the test at
-  its end.
+  its end. An event without the measurement is skipped without a report, except by a
+  counter.
 - A fake catches the test process, its tasks, and the processes it starts, so tests
-  can run at the same time. `fake(global: true)` catches every process, for a test
+  can run at the same time. It does not catch a process made with a bare `spawn`.
+  `fake(global: true)` catches every process without a fake of its own, for a test
   that is not `async`. Assertions take names without the namespace. One about a
   metric or label that does not exist fails.
 
@@ -163,15 +167,20 @@ are local metrics, so they are never added to those of another app in Redis.
 | `jobs: true` | `queue_job_duration_seconds`, `queue_job_wait_seconds` | Oban |
 | `queue_sizes: [queues: [:mail]]` | `queue_size`, `queue_oldest_pending_job_age_seconds` | Oban on PostgreSQL |
 
-- `http_requests: [except: ["/health"]]` leaves out paths. Requests that a plug above
-  the `Plug.Telemetry` line answers are not recorded. With `debug_errors: true`,
-  which Phoenix sets in `dev`, some failed requests are not recorded either. The time
-  runs until the answer starts, so the sending of a long answer is not in it.
+- `http_requests: [except: ["/health"]]` leaves out exactly these paths, so not
+  `/health/live`. Requests that a plug above the `Plug.Telemetry` line answers are not
+  recorded. With `debug_errors: true`, which Phoenix sets in `dev`, some failed
+  requests are not recorded either. The time runs until the answer starts, so the
+  sending of a long answer is not in it.
 - What happens over a websocket, in LiveView or in channels, is not recorded.
-- A job attempt whose node crashed is not recorded, because Oban reports nothing for
-  it.
+- A job attempt whose node crashed, or stopped before the job ended, is not recorded,
+  because Oban reports nothing for it.
 - `queue_sizes` also takes `oban: MyApp.Oban` for another instance of Oban, and a
-  list of such settings for several. The sizes are measured every 15 seconds.
+  list of such settings for several. The sizes are measured every 15 seconds, but
+  not under Mix in the `test` environment.
+- If a measurement fails, or Oban stops on the node, the gauges keep their last
+  values. A failed query is reported. An Oban that does not run is not, and neither is
+  a wrong `oban` name, which gives no gauges.
 - Every node with `queue_sizes` measures the same queues. Take the maximum over the
   nodes in a dashboard, not the sum.
 
