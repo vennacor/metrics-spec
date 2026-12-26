@@ -144,14 +144,16 @@ end
 - `registry: :default` puts the metrics in the default registry of `prometheus`, or
   in another one by its name, and the plug and `render()` then return that registry's
   other metrics too.
-- `vm_metrics: true` adds the metrics of the Erlang VM, without the namespace.
+- `vm_metrics: true` adds the metrics of the Erlang VM, without the namespace and the
+  default labels.
 - `telemetry` takes the app's `Telemetry.Metrics` definitions and records their
-  events. Their names get no namespace. Summaries are skipped and reported once.
-  A mistake in an event is reported and never raises. On a fake it fails the test at
-  its end. An event without the measurement is skipped without a report, except by a
-  counter.
+  events. Their names get no namespace. `tags` must be a list. Summaries are skipped
+  and reported once. A mistake in an event is reported and never raises. On a fake it
+  fails the test at its end. An event without the measurement is skipped without a
+  report, except by a counter.
 - A fake catches the test process, its tasks, and the processes it starts, so tests
-  can run at the same time. It does not catch a process made with a bare `spawn`.
+  can run at the same time. It does not catch a process made with a bare `spawn`, or
+  one that a task of the app's own `Task.Supervisor` starts.
   `fake(global: true)` catches every process without a fake of its own, for a test
   that is not `async`. Assertions take names without the namespace. One about a
   metric or label that does not exist fails.
@@ -172,9 +174,14 @@ are local metrics, so they are never added to those of another app in Redis.
   recorded. With `debug_errors: true`, which Phoenix sets in `dev`, some failed
   requests are not recorded either. The time runs until the answer starts, so the
   sending of a long answer is not in it.
+- If `send_file` cannot read its file, `status` is the one that the answer was meant to
+  have, although the client gets 500.
+- A request that passes the `Plug.Telemetry` line twice, as with a second endpoint, is
+  recorded once. Its time and `route` then start at the second line.
 - What happens over a websocket, in LiveView or in channels, is not recorded.
 - A job attempt whose node crashed, or stopped before the job ended, is not recorded,
-  because Oban reports nothing for it.
+  because Oban reports nothing for it. One whose process is killed in the moment
+  after the job ended is recorded twice, because Oban reports it twice.
 - `queue_sizes` also takes `oban: MyApp.Oban` for another instance of Oban, and a
   list of such settings for several. The sizes are measured every 15 seconds, but
   not under Mix in the `test` environment.
