@@ -153,7 +153,7 @@ end
   report, except by a counter.
 - A fake catches the test process, its tasks, and the processes it starts, so tests
   can run at the same time. It does not catch a process made with a bare `spawn`, or
-  one that a task of the app's own `Task.Supervisor` starts.
+  a process such as a GenServer that a task of the app's own `Task.Supervisor` starts.
   `fake(global: true)` catches every process without a fake of its own, for a test
   that is not `async`. Assertions take names without the namespace. One about a
   metric or label that does not exist fails.
@@ -175,7 +175,7 @@ are local metrics, so they are never added to those of another app in Redis.
   requests are not recorded either. The time runs until the answer starts, so the
   sending of a long answer is not in it.
 - If `send_file` cannot read its file, `status` is the one that the answer was meant to
-  have, although the client gets 500.
+  have, even if the client gets 500.
 - A request that passes the `Plug.Telemetry` line twice, as with a second endpoint, is
   recorded once. Its time and `route` then start at the second line.
 - What happens over a websocket, in LiveView or in channels, is not recorded.
