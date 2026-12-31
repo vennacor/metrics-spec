@@ -66,19 +66,31 @@ boundaries in the metric's unit. The library adds `+Inf`.
 
 The extensions follow the duration metric's exclusions. At response start
 observe each known body length once in bytes, excluding headers and framing.
-Use a valid declared length or the available body without reading a stream.
+Use a valid Content-Length for request size. Without one omit the request
+sample even on a GET with no body. For responses use the available body
+or a valid declared length without reading a stream.
 Omit unknown lengths independently. HEAD responses and statuses that forbid
 a body contribute zero even with a length header. Django currently measures
 the prepared response, which can include a body later suppressed by the server.
 
-Count one terminal outcome per observed request. A sent response wins over
-a later exception. Otherwise an explicit timeout wins over a generic error.
-Use `response` (including ordinary 500), `timeout`, `error` or `pre_route_error`
-(an exception before dispatch). A normal unmatched 404 is a response.
-Use `unmatched` without a route and `1xx` through `5xx` for the known status
-class, empty otherwise. Without a terminal signal omit the outcome. A failure
-without a response supplies no response bytes. Business outcomes belong in
-app-defined counters with finite values.
+Count one outcome per request with an observed terminal signal. Combine
+stop and error notifications for the same request. If the response started
+before any failure, keep `response` even after a later exception. Otherwise
+classify the failure that ended processing, even if the framework then
+renders an error page. An explicit timeout before response start always gives `timeout`.
+For other exceptions use `pre_route_error` before dispatch and `error` after
+dispatch. Use `unmatched` without a route. Take `status_class` from the known
+status including an error renderer's status (`1xx` through `5xx`, empty if
+unknown). A failure without a response supplies no response bytes.
+
+| Terminal signals | Outcome | Status class |
+| --- | --- | --- |
+| Unmatched 404 | response | 4xx |
+| Ordinary 500, then raise | response | 5xx |
+| Raise before dispatch, then render 500 | pre_route_error | 5xx |
+| Timeout before dispatch, no status | timeout | empty |
+
+Business outcomes belong in app-defined counters with finite values.
 
 ### Jobs
 
@@ -108,7 +120,9 @@ app-defined counters with finite values.
 
 For each configured queue, `queue_backlog_sample_up` is 1 after a complete
 sample and 0 after a failed one. Before the first attempt it is absent.
-An empty queue has up 1, depth 0 and oldest age 0. On failure Django omits
+Completeness covers supported values only. An empty queue has up 1,
+depth 0 and oldest age 0 where measurable. Omit age on unsupported
+brokers, including non-Redis Celery brokers. On failure Django omits
 depth and age. Oban keeps the previous snapshot, absent before first success.
 A stopped sampler can leave up at 1. Check [freshness](#scheduled-gauges) too.
 
@@ -140,7 +154,7 @@ A stopped sampler can leave up at 1. Check [freshness](#scheduled-gauges) too.
 - `host` is the host in the URL, without the port.
 - `method` follows the same list as for incoming requests.
 
-For a client that exposes retries, one logical request runs from call entry
+For the optional Req integration, one logical request runs from call entry
 to the final result, including waits and redirects. Observe the existing
 duration once in seconds for a final HTTP response, with its numeric status.
 A final transport failure or timeout increments the existing failure
@@ -179,9 +193,11 @@ a configured operation name from a finite list. Never label by SQL, binds,
 sources or results. Record query count and total database seconds. With
 Ecto count every query event including transactions and failures across
 configured repo prefixes once. Omit the total if any event lacks total time.
-Attribute each event to the innermost active scope in the same process.
-Ignore unscoped events and spawned work without its own scope. Restore the
-parent on any exit and discard unfinished scopes at the next root start.
+Attribute each event to the innermost active scope. Ecto uses the current
+BEAM process only, ignoring unscoped events and spawned work without its
+own scope. Restore the parent on any exit and discard unfinished scopes at
+the next root start. Django follows the request or task context, including
+queries from async views run in threads.
 
 For each phase (`queue`, `execution`, `decode`) sum known times converted
 from native units to seconds. Ecto uses `queue_time`, `query_time` and
@@ -380,6 +396,8 @@ them only.
 | laravel-metrics, django-metrics | `queue_job_wait_seconds`, `db_queries`, `db_query_duration_seconds` | No bucket at 0 |
 | laravel-metrics, django-metrics | `db_query_duration_seconds` | Uses the default list, so an app that changes that list changes this metric too |
 | django-metrics | `queue_job_wait_seconds` | For Django's own tasks, a deferred task's delay counts as waiting |
+| laravel-metrics | `http_client_request_duration_seconds`, `http_client_connection_failures_total` | Counts individual retry attempts, so a recovered failure can still increment the counter |
+| django-metrics | `http_client_request_duration_seconds`, `http_client_connection_failures_total` | Instruments each requests Session.send call, so redirect hops can contribute extra observations |
 | laravel-metrics | `octane_worker_requests` | No bucket at 1 |
 | django-metrics | `queue_oldest_pending_job_age_seconds` | A message without a publish time, such as one sent before django-metrics was installed, counts as sent just now, so an old backlog can show an age near 0 |
 | django-metrics | `http_request_duration_seconds`, `http_request_size_bytes`, `http_response_size_bytes`, `http_client_request_duration_seconds`, `http_client_connection_failures_total` | `method` can also be `TRACE` or `CONNECT` |
