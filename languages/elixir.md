@@ -188,8 +188,9 @@ are local metrics, so they are never added to those of another app in Redis.
 - If a measurement fails, or Oban stops on the node, the gauges keep their last
   values. A failed query is reported. An Oban that does not run is not, and neither is
   a wrong `oban` name, which gives no gauges.
-- Every node with `queue_sizes` measures the same queues. Take the maximum over the
-  nodes in a dashboard, not the sum.
+- Every node with `queue_sizes` measures the same queues. Summing duplicates
+  jobs. A maximum can keep an older, higher value after another node sees
+  an empty queue. Current gauges alone cannot identify the freshest sample.
 
 ## Not supported
 
@@ -205,3 +206,56 @@ are local metrics, so they are never added to those of another app in Redis.
 - Redis Cluster, Redis Sentinel, encrypted connections (`rediss://`), a host name that
   has only an IPv6 address, and a Redis client made by the app.
 - The other groups of built-in metrics.
+
+## Targets for future releases
+
+These options are planned and off by default. The [built-in tables](../built-in-metrics.md)
+define the local measurements for Phoenix, LiveView, Oban, Ecto, Req and
+the browser. They leave shared metrics and Redis layout v1 unchanged.
+
+### Local limits and buckets
+
+Validate settings before registration. For each local metric in each registry
+allow an optional positive integer series cap (default unlimited) and finite
+allowlists for declared labels. Check values after conversion to their stored
+text, before admission. Count distinct tuples in definition order including
+default labels. Reordering labels changes nothing. All buckets of a histogram
+use one slot. Admission is atomic. With two slots and three simultaneous
+distinct valid writes, two succeed and one fails. Admitted tuples keep
+recording at capacity. Never evict them.
+
+Disallowed values and excess tuples create no series and consume no slot.
+Follow the existing mistake rules for direct calls, telemetry and fakes.
+Report only bounded reasons, never rejected values. Fakes have independent
+allowances. A fresh owned registry starts empty. Leave unrelated collectors
+in a borrowed registry alone.
+
+A per-metric bucket setting replaces even an explicit definition or built-in
+list. Apply the usual local histogram checks, including distinct boundaries
+at the precision used in the scrape.
+
+### Telemetry summaries
+
+Keep skipping unselected summaries with the existing diagnostic. Select
+each summary through its reporter options with explicit distribution buckets
+in the output unit. Keep its event, measurement conversion, filter and tag
+mapping. Missing measurements and filtered events add nothing. Export a
+histogram without quantiles. For 100 and 300 ms converted to seconds, buckets
+0.2, 0.5 and the automatic `+Inf` show 1, 2 and 2, with count 2 and sum 0.4.
+Reject missing or invalid buckets and duplicate subscriptions for the same
+exported name and event before attaching any handler.
+
+### Private scrape listener
+
+Open no socket by default. An optional supervised Bandit listener serves
+the existing Plug for one instance at its configured path, address and port.
+Accept only loopback, RFC 1918 or IPv6 unique-local addresses. Reject wildcards
+and public binds. Port 0 requests an assigned port. Report the bound address
+and actual port or a bounded failure by instance. Missing dependencies or
+bind failures leave the app recording. Never fall back to another address
+or port. Retry failed binds only on explicit restart. Stop releases the port.
+
+GET returns scrape text and HEAD an empty body. A missing registry gives
+503. Other methods and paths expose no metrics. Exclude scrapes from HTTP
+instrumentation. The separate browser ingestion Plug belongs behind the
+host application's protections.
