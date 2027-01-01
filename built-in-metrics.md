@@ -7,8 +7,8 @@ for all of them.
 This page is the target. [Not done yet](#not-done-yet) lists where laravel-metrics
 and django-metrics still differ. A row goes away when the fix is on the library's
 main branch, which can be before it is released, so check that
-your version has it. elixir-metrics has only the metrics for HTTP requests and
-jobs, for Phoenix and Oban. The extensions below are opt-in targets. Moving
+your version has it. See [Elixir](languages/elixir.md#built-in-metrics) for
+what ships in 0.1.0. The extensions below are opt-in targets. Moving
 Django metrics into shared tables leaves their settings and defaults unchanged.
 
 ## Rules
@@ -91,6 +91,11 @@ unknown). A failure without a response supplies no response bytes.
 | Timeout before dispatch, no status | timeout | empty |
 
 Business outcomes belong in app-defined counters with finite values.
+
+In Elixir the proposed [endpoint selector and plain Plug wrapper](languages/elixir.md#request-selection-and-plain-plug)
+use the existing local duration histogram. The selector also governs Phoenix
+response sizes, outcomes and request-scoped Ecto measurements. A Phoenix
+start inside the wrapper takes precedence, even when selection rejects it.
 
 ### Jobs
 
@@ -192,7 +197,8 @@ For Phoenix Ecto requests, the window instead opens at
 `[:phoenix, :endpoint, :start]` and closes at the first
 `[:phoenix, :endpoint, :stop]` or `[:phoenix, :error_rendered]` for the
 open request in the same process. Ignore terminal events without an open
-request. The endpoint stop runs before the response is sent. Queries after
+request. With endpoint selection, a rejected terminal closes the request
+without recording it. The endpoint stop runs before the response is sent. Queries after
 the closing event fall outside the request scope. A nested scope still
 closes at its own exit and does not restore an already closed request.
 Use `unmatched` when no route was resolved. Skip metrics scrapes and
