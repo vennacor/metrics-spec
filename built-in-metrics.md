@@ -188,6 +188,16 @@ or explicitly classified 403, `timeout` for an explicit timeout, and
 | `db_query_contributors` | histogram | `scope`, `name`, `field` | queries |
 
 Observe once per completed operation, from entry to return or failure.
+For Phoenix Ecto requests, the window instead opens at
+`[:phoenix, :endpoint, :start]` and closes at the first
+`[:phoenix, :endpoint, :stop]` or `[:phoenix, :error_rendered]` for the
+open request in the same process. Ignore terminal events without an open
+request. The endpoint stop runs before the response is sent. Queries after
+the closing event fall outside the request scope. A nested scope still
+closes at its own exit and does not restore an already closed request.
+Use `unmatched` when no route was resolved. Skip metrics scrapes and
+paths excluded by the HTTP request settings.
+
 Use `request` with the route, `job` with the job class or `callback` with
 a configured operation name from a finite list. Never label by SQL, binds,
 sources or results. Record query count and total database seconds. With

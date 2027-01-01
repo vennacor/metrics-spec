@@ -213,6 +213,21 @@ These options are planned and off by default. The [built-in tables](../built-in-
 define the local measurements for Phoenix, LiveView, Oban, Ecto, Req and
 the browser. They leave shared metrics and Redis layout v1 unchanged.
 
+### Phoenix Ecto request accounting
+
+Start the request scope at the endpoint telemetry plug. Queries in plugs
+above it are outside the request scope. Endpoint stop runs in a
+`before_send` callback, with callbacks run in reverse registration order.
+Queries after that callback, including those between streamed chunks, are
+outside the request scope. If the error-rendered event closes the scope,
+queries during error rendering are included.
+
+A new endpoint start in the same process discards an unfinished request
+scope. A request without either closing event produces no sample, which can
+happen on a process exit or with Phoenix debug errors enabled. With HTTP
+request metrics disabled, the scrape exclusion still applies and there is
+no configured list of excluded paths.
+
 ### Local limits and buckets
 
 Validate settings before registration. For each local metric in each registry
