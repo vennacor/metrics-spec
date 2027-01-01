@@ -17,10 +17,10 @@ code.
 | django-metrics | Python, Django | Follows the Redis layout from 0.3.0 |
 | [rust-metrics](https://github.com/vennacor/rust-metrics) | Rust | Not released yet. Passes the write cases on its main branch |
 | [go-metrics](https://github.com/vennacor/go-metrics) | Go | Not released yet. Passes the write cases on its main branch |
-| [elixir-metrics](https://github.com/vennacor/elixir-metrics) | Elixir, Phoenix | Not released yet. Passes the write cases on its main branch |
+| [elixir-metrics](https://github.com/vennacor/elixir-metrics) | Elixir, Phoenix | [0.1.0 on Hex](https://hex.pm/packages/vennacor_metrics/0.1.0). CI runs the write cases |
 
-From those versions, PHP and Django can share counters and histograms, and Rust,
-Go and Elixir can share them from their main branches. The exception is metrics
+From those versions, PHP, Django and Elixir can share counters and histograms.
+Rust and Go can share them from their main branches. The exception is metrics
 made with `django_metrics.compat`: do not share them with PHP, Rust, Go or Elixir.
 Every django-metrics CI run plays the shared write cases with the PHP and Django
 libraries against one Redis. rust-metrics, go-metrics and elixir-metrics each play

@@ -2,10 +2,10 @@
 
 How [the common interface](../interface.md) is written in
 [elixir-metrics](https://github.com/vennacor/elixir-metrics), a public repository.
-It is not on Hex and has no release yet, so add it from its main branch:
+Install [0.1.0 from Hex](https://hex.pm/packages/vennacor_metrics/0.1.0) in `mix.exs`:
 
 ```elixir
-{:vennacor_metrics, github: "vennacor/elixir-metrics"}
+{:vennacor_metrics, "~> 0.1.0"}
 ```
 
 The module is called `VennacorMetrics`. It needs Elixir 1.17 and OTP 26, or newer,
@@ -147,7 +147,7 @@ end
 - `vm_metrics: true` adds the metrics of the Erlang VM, without the namespace and the
   default labels.
 - `telemetry` takes the app's `Telemetry.Metrics` definitions and records their
-  events. Their names get no namespace. `tags` must be a list. Summaries are skipped
+  events. Their names get no namespace. `tags` must be a list. Unselected summaries are skipped
   and reported once. A mistake in an event is reported and never raises. On a fake it
   fails the test at its end. An event without the measurement is skipped without a
   report, except by a counter.
@@ -160,14 +160,21 @@ end
 
 ## Built-in metrics
 
-Three groups of the [built-in metrics](../built-in-metrics.md) are supported. They
-are local metrics, so they are never added to those of another app in Redis.
+The [built-in metrics](../built-in-metrics.md) are local. The
+[0.1.0 tests](https://github.com/vennacor/elixir-metrics/tree/v0.1.0/test)
+cover these settings, independently of Redis.
 
 | Setting | Metrics | Needs |
 | --- | --- | --- |
 | `http_requests: true` | `http_request_duration_seconds` | Phoenix, with the `Plug.Telemetry` line that it generates in the endpoint |
 | `jobs: true` | `queue_job_duration_seconds`, `queue_job_wait_seconds` | Oban |
 | `queue_sizes: [queues: [:mail]]` | `queue_size`, `queue_oldest_pending_job_age_seconds` | Oban on PostgreSQL |
+
+Version 0.1.0 also offers HTTP `response_size`, `outcomes` and duration
+`buckets` under `http_requests`, plus Ecto, wrapped LiveView callbacks,
+Req, browser measurements and collection diagnostics. See the
+[versioned examples](https://github.com/vennacor/elixir-metrics/blob/v0.1.0/README.md)
+for their options and limits.
 
 - `http_requests: [except: ["/health"]]` leaves out exactly these paths, so not
   `/health/live`. Requests that a plug above the `Plug.Telemetry` line answers are not
@@ -197,21 +204,15 @@ are local metrics, so they are never added to those of another app in Redis.
 - `prune`, `forget`, `wipe` and reading the shared totals. Use another library on
   the same store.
 - Shared gauges.
-- Changing the buckets of a single metric in the settings. `default_buckets` changes
-  the default list.
-- A series limit for local metrics.
+- Cache, mail and HTTP request body size measurements.
+- A general bucket override by metric name. `default_buckets` changes the default list.
 - Local values beyond 1e290 in either direction, and characters in the help text of a
   local metric that `prometheus` refuses, such as a euro sign. Such a help text stops
   the start.
 - Redis Cluster, Redis Sentinel, encrypted connections (`rediss://`), a host name that
   has only an IPv6 address, and a Redis client made by the app.
-- The other groups of built-in metrics.
 
-## Targets for future releases
-
-These options are planned and off by default. The [built-in tables](../built-in-metrics.md)
-define the local measurements for Phoenix, LiveView, Oban, Ecto, Req and
-the browser. They leave shared metrics and Redis layout v1 unchanged.
+## Local options in 0.1.0
 
 ### Phoenix Ecto request accounting
 
@@ -228,10 +229,11 @@ happen on a process exit or with Phoenix debug errors enabled. With HTTP
 request metrics disabled, the scrape exclusion still applies and there is
 no configured list of excluded paths.
 
-### Local limits and buckets
+### Local limits (`local_limits`)
 
-Validate settings before registration. For each local metric in each registry
-allow an optional positive integer series cap (default unlimited) and finite
+Validate settings before registration. Diagnostic metrics reject limits.
+With diagnostics on, queue gauge caps must allow a complete sample (three
+size series and one age series per queue). For other local metrics allow an optional positive integer series cap (default unlimited) and finite
 allowlists for declared labels. Check values after conversion to their stored
 text, before admission. Count distinct tuples in definition order including
 default labels. Reordering labels changes nothing. All buckets of a histogram
@@ -245,14 +247,11 @@ Report only bounded reasons, never rejected values. Fakes have independent
 allowances. A fresh owned registry starts empty. Leave unrelated collectors
 in a borrowed registry alone.
 
-A per-metric bucket setting replaces even an explicit definition or built-in
-list. Apply the usual local histogram checks, including distinct boundaries
-at the precision used in the scrape.
-
 ### Telemetry summaries
 
-Keep skipping unselected summaries with the existing diagnostic. Select
-each summary through its reporter options with explicit distribution buckets
+Skip unselected summaries with a diagnostic. Select
+each summary with `prometheus_type: :histogram` and explicit buckets in
+its reporter options
 in the output unit. Keep its event, measurement conversion, filter and tag
 mapping. Missing measurements and filtered events add nothing. Export a
 histogram without quantiles. For 100 and 300 ms converted to seconds, buckets
@@ -274,3 +273,88 @@ GET returns scrape text and HEAD an empty body. A missing registry gives
 503. Other methods and paths expose no metrics. Exclude scrapes from HTTP
 instrumentation. The separate browser ingestion Plug belongs behind the
 host application's protections.
+
+## Request selection and plain Plug
+
+These are targets for 0.1.1. Neither is in 0.1.0. They change no names,
+labels, buckets or defaults. Existing Redis layout v1 data needs no migration.
+
+### Phoenix ownership
+
+Set `endpoint: ShopWeb.Endpoint` on a metrics instance to select one Phoenix
+endpoint. Use separate registries for independent series. Compare the module
+with `metadata.conn.private[:phoenix_endpoint]` on each Phoenix event.
+A missing connection or key cannot match. Reject nil and non-module values
+at startup. Omit the setting to keep collecting across the VM. The setting enables no metrics by itself.
+
+Apply this table independently per instance in the emitting process.
+A and B are different endpoints. "Missing" means a valid connection without
+an endpoint identity. A terminal is endpoint stop or error rendered.
+
+| Event | Selected A | Selected B | Unfiltered (0.1.0 default) |
+| --- | --- | --- | --- |
+| Start A | Open | Clear | Open |
+| Start B | Clear | Open | Open |
+| Start missing | Clear | Clear | Open |
+| Router dispatch start or exception | Update open A only on A | Update open B only on B | Update open request |
+| Configured query event | Count in active scope | Count in active scope | Count in active scope |
+| Terminal A | Finish | Discard | Finish |
+| Terminal B | Discard | Finish | Finish |
+| Terminal missing | Discard | Discard | Finish |
+| Terminal without open request | Ignore | Ignore | Ignore |
+
+For events with a connection, every start first drops any unfinished request, including its route, failure,
+clock and query totals. Never restore it. Finish records the enabled families once unless the
+response is a scrape or the path is excluded. Discard closes without a
+sample, even if a matching terminal follows. Router events alone cannot open a request.
+
+If the metadata lacks the `conn` key altogether, selected instances clear
+on start and discard on either terminal. Unfiltered instances retain 0.1.0
+behavior for these malformed events. They report a handler failure and
+leave the prior request open.
+
+For example, start A, one query, start B, two queries, stop B, stop A
+adds nothing to A. B and each unfiltered instance with both groups enabled
+each add one duration, one `db_queries` observation of 2 and only B's route.
+If B never emits a start but the stop identifies B, A discards its sample.
+The same selection applies with Ecto alone. Queries need no endpoint metadata.
+Keep the [innermost scope rule](../built-in-metrics.md#database) and leave
+jobs, callbacks, LiveView and app-defined telemetry independent.
+
+### Plain Plug on Bandit
+
+Wrap the responder explicitly, outside any Phoenix endpoint. Give the wrapper
+one instance with `http_requests` enabled. For example, use
+`VennacorMetrics.Request.measure(conn, [instance: ShopMetrics, route: "/orders/:id"], responder)`
+where `responder` takes the connection and returns a connection.
+A filtered instance
+ignores bare requests. `VennacorMetrics.Plug` still only serves scrapes.
+The wrapper measures only `http_request_duration_seconds` from entry.
+Use the request method under the common rules and a fixed route template
+supplied by the app for a matched handler. Otherwise use `unmatched`.
+Never infer a template from paths, IDs or query strings. Skip marked scrapes
+and the instance's exact excluded paths.
+
+| Signal | Duration observation |
+| --- | --- |
+| First `before_send` | Once with the prepared status, including files, chunked headers and upgrades |
+| Returned `:set` connection | Wait for Bandit to send it and run that callback |
+| Raise, throw or exit escaping before that callback | Once at failure with Bandit's error status |
+| Further chunks, send failure or raise after the callback | Keep the first observation |
+| No callback and no escaping failure, including an unset return | None |
+| Phoenix endpoint start inside the wrapper | Only Phoenix rules apply from that start, with no wrapper fallback |
+
+For failure status unwrap `Plug.Conn.WrapperError` and use the normalized
+reason's `Plug.Exception.status/1` (for example 400 for a bad request,
+normally 500 for a runtime error). Preserve the return value or propagate
+the original failure with its stack. A wrapper entry clears stale request
+state for its instance and opens no Ecto scope. Only the latest start can
+record, even with nested wrappers or a Phoenix start that never finishes.
+Without a Phoenix start, Phoenix router and terminal events cannot update
+or finish a wrapper measurement.
+
+## Target for a future release
+
+A per-metric bucket setting replaces even an explicit definition or built-in
+list. Apply the usual local histogram checks, including distinct boundaries
+at the precision used in the scrape.
