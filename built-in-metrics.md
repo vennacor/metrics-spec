@@ -195,7 +195,8 @@ open request in the same process. Ignore terminal events without an open
 request. The endpoint stop runs before the response is sent. Queries after
 the closing event fall outside the request scope. A nested scope still
 closes at its own exit and does not restore an already closed request.
-Skip metrics scrapes and paths excluded by the HTTP request settings.
+Use `unmatched` when no route was resolved. Skip metrics scrapes and
+paths excluded by the HTTP request settings.
 
 Use `request` with the route, `job` with the job class or `callback` with
 a configured operation name from a finite list. Never label by SQL, binds,
