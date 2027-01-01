@@ -204,6 +204,7 @@ for their options and limits.
 - `prune`, `forget`, `wipe` and reading the shared totals. Use another library on
   the same store.
 - Shared gauges.
+- Cache, mail and HTTP request body size measurements.
 - A general bucket override by metric name. `default_buckets` changes the default list.
 - Local values beyond 1e290 in either direction, and characters in the help text of a
   local metric that `prometheus` refuses, such as a euro sign. Such a help text stops
@@ -230,8 +231,9 @@ no configured list of excluded paths.
 
 ### Local limits (`local_limits`)
 
-Validate settings before registration. For each local metric in each registry
-allow an optional positive integer series cap (default unlimited) and finite
+Validate settings before registration. Diagnostic metrics reject limits.
+With diagnostics on, queue gauge caps must allow a complete sample (three
+size series and one age series per queue). For other local metrics allow an optional positive integer series cap (default unlimited) and finite
 allowlists for declared labels. Check values after conversion to their stored
 text, before admission. Count distinct tuples in definition order including
 default labels. Reordering labels changes nothing. All buckets of a histogram
@@ -272,7 +274,6 @@ GET returns scrape text and HEAD an empty body. A missing registry gives
 instrumentation. The separate browser ingestion Plug belongs behind the
 host application's protections.
 
-
 ## Request selection and plain Plug
 
 These are targets for 0.1.1. Neither is in 0.1.0. They change no names,
@@ -284,8 +285,7 @@ Set `endpoint: ShopWeb.Endpoint` on a metrics instance to select one Phoenix
 endpoint. Use separate registries for independent series. Compare the module
 with `metadata.conn.private[:phoenix_endpoint]` on each Phoenix event.
 A missing connection or key cannot match. Reject nil and non-module values
-at startup. Omit the setting to keep collecting
-across the VM. The setting enables no metrics by itself.
+at startup. Omit the setting to keep collecting across the VM. The setting enables no metrics by itself.
 
 Apply this table independently per instance in the emitting process.
 A and B are different endpoints. "Missing" means a valid connection without
@@ -303,12 +303,15 @@ an endpoint identity. A terminal is endpoint stop or error rendered.
 | Terminal missing | Discard | Discard | Finish |
 | Terminal without open request | Ignore | Ignore | Ignore |
 
-Every start first drops any unfinished request, including its route, failure,
-clock and query totals. Never restore it. A start without a connection clears
-selected instances. Finish records the enabled families once unless the
+For events with a connection, every start first drops any unfinished request, including its route, failure,
+clock and query totals. Never restore it. Finish records the enabled families once unless the
 response is a scrape or the path is excluded. Discard closes without a
-sample, even if a matching terminal follows. A terminal without a connection
-also discards a selected request. Router events alone cannot open a request.
+sample, even if a matching terminal follows. Router events alone cannot open a request.
+
+If the metadata lacks the `conn` key altogether, selected instances clear
+on start and discard on either terminal. Unfiltered instances retain 0.1.0
+behavior for these malformed events. They report a handler failure and
+leave the prior request open.
 
 For example, start A, one query, start B, two queries, stop B, stop A
 adds nothing to A. B and each unfiltered instance with both groups enabled
@@ -321,7 +324,10 @@ jobs, callbacks, LiveView and app-defined telemetry independent.
 ### Plain Plug on Bandit
 
 Wrap the responder explicitly, outside any Phoenix endpoint. Give the wrapper
-one instance with `http_requests` enabled. A filtered instance
+one instance with `http_requests` enabled. For example, use
+`VennacorMetrics.Request.measure(conn, [instance: ShopMetrics, route: "/orders/:id"], responder)`
+where `responder` takes the connection and returns a connection.
+A filtered instance
 ignores bare requests. `VennacorMetrics.Plug` still only serves scrapes.
 The wrapper measures only `http_request_duration_seconds` from entry.
 Use the request method under the common rules and a fixed route template
@@ -344,6 +350,8 @@ normally 500 for a runtime error). Preserve the return value or propagate
 the original failure with its stack. A wrapper entry clears stale request
 state for its instance and opens no Ecto scope. Only the latest start can
 record, even with nested wrappers or a Phoenix start that never finishes.
+Without a Phoenix start, Phoenix router and terminal events cannot update
+or finish a wrapper measurement.
 
 ## Target for a future release
 
